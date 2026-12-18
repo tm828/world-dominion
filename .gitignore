@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.vite/
+*.log
+.DS_Store
+Thumbs.db
+
+# User-supplied raw Natural Earth archives (~940 MB). Converted, compact layers live in public/data.
+10m_cultural/
+10m_physical/
+10m_raster/
+
+# Local verification artefacts
+verification/
+*.tmp
