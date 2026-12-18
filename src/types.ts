@@ -113,6 +113,47 @@ export interface General {
   logistics: number;
 }
 
+export type WarDoctrine = 'defensive' | 'balanced' | 'offensive';
+export type StandingOrders = 'hold' | 'defend' | 'advance' | 'all_out';
+export type PeaceDirective = 'seek_peace' | 'press_aims' | 'fight_on';
+
+export interface WarAuthorisation {
+  targetId: string;
+  goal: 'punitive' | 'conquer' | 'regime';
+  /** For 'conquer': the provinces the government wants seized as war goals. */
+  provinceIds: string[];
+  issuedDay: number;
+  status: 'pending' | 'approved' | 'refused';
+  response: string;
+  decidedDay?: number;
+}
+
+/** Per-war guidance issued by the head of government to the Department of War. */
+export interface WarDirective {
+  stance: PeaceDirective;
+  /** Provinces the government wants transferred to it in the peace deal. */
+  claimProvinceIds: string[];
+  wantReparations: boolean;
+  wantDemilitarise: boolean;
+  updatedDay: number;
+}
+
+/**
+ * Military affairs are delegated to the Department of War. The head of
+ * government sets doctrine, standing orders, war goals and peace directives;
+ * the department plans campaigns, commands units, recruits, and negotiates.
+ */
+export interface WarDepartmentState {
+  ministerName: string;
+  doctrine: WarDoctrine;
+  standingOrders: StandingOrders;
+  authorisations: WarAuthorisation[]; // recent orders, newest first (capped)
+  warDirectives: Record<string, WarDirective>; // warId -> directive
+  lastReportDay: number;
+  lastReport: string;
+  lastRecommendationDay: number;
+}
+
 export interface ResearchSlot {
   techId: string;
   progress: number;
@@ -216,6 +257,7 @@ export interface Country {
   readiness: number;
   warExhaustion: number;
   generals: General[];
+  warDepartment: WarDepartmentState;
 
   // Research & intelligence
   research: ResearchState;

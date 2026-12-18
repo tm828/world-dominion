@@ -1,0 +1,174 @@
+:root {
+  --bg-0: #070d16;
+  --bg-1: #0b1320;
+  --bg-2: #101b2b;
+  --bg-3: #162336;
+  --line: #1e2f46;
+  --line-strong: #2b405c;
+  --text-0: #e8eef6;
+  --text-1: #b6c4d6;
+  --text-2: #7e90a8;
+  --text-3: #56677d;
+  --accent: #e0a94a;
+  --accent-strong: #f0bd5e;
+  --accent-dim: rgba(224, 169, 74, 0.14);
+  --teal: #4fb8b0;
+  --blue: #5a9fd9;
+  --green: #6fbf7d;
+  --red: #d9685c;
+  --purple: #9a8fe0;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'IBM Plex Sans', 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Consolas', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg-0);
+  color: var(--text-0);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg-2);
+  color: var(--text-0);
+  padding: 8px 16px;
+  border-radius: 3px;
+  cursor: pointer;
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.btn:hover {
+  background: var(--bg-3);
+  border-color: var(--accent);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #11180f;
+}
+
+.btn-primary:hover {
+  background: var(--accent-strong);
+  border-color: var(--accent-strong);
+}
+
+.boot-screen {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 32px;
+  text-align: center;
+  background:
+    radial-gradient(ellipse at 50% 20%, rgba(224, 169, 74, 0.08), transparent 55%),
+    radial-gradient(ellipse at 80% 90%, rgba(79, 184, 176, 0.06), transparent 50%),
+    var(--bg-0);
+}
+
+.boot-kicker {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  letter-spacing: 0.28em;
+  color: var(--teal);
+}
+
+.boot-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(44px, 8vw, 92px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  line-height: 0.95;
+  color: var(--text-0);
+  text-shadow: 0 0 40px rgba(224, 169, 74, 0.22);
+}
+
+.boot-sub {
+  margin: 0;
+  color: var(--text-1);
+  font-size: 15px;
+}
+
+.boot-note {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  max-width: 520px;
+}
+
+.boot-error {
+  color: var(--red);
+  max-width: 560px;
+}
+
+.boot-mark {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.boot-mark span {
+  width: 34px;
+  height: 4px;
+  background: var(--accent);
+  border-radius: 2px;
+  animation: boot-pulse 1.2s ease-in-out infinite;
+}
+
+.boot-mark span:nth-child(2) {
+  animation-delay: 0.15s;
+  background: var(--teal);
+  width: 22px;
+}
+
+.boot-mark span:nth-child(3) {
+  animation-delay: 0.3s;
+  width: 14px;
+}
+
+@keyframes boot-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scaleX(0.7);
+  }
+  50% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
