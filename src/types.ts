@@ -462,6 +462,7 @@ export interface GameEvent {
   effectsSummary?: string;
   provinces?: string[];
   modal?: boolean;
+  proposalId?: string;
 }
 
 export interface Notification {
