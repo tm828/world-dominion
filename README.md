@@ -1031,3 +1031,146 @@ Prioritise a playable, coherent experience over superficial feature count.
 The finished MVP should allow a player to choose a country, govern it, develop its economy, interact with other nations, build a military, fight wars and change the political map through territorial conquest.
 
 **The ultimate goal: a fully playable browser-based grand strategy country simulator with a dynamic, interactive world map.**
+
+---
+
+# 26. IMPLEMENTATION STATUS & HOW TO RUN
+
+## Quick start
+
+Requirements: Node.js 22+ and npm.
+
+```bash
+npm install        # install dependencies
+npm run dev        # start the Vite dev server (http://localhost:5173)
+npm run typecheck  # strict TypeScript check
+npm test           # Vitest simulation test suite
+npm run build      # typecheck + production bundle into dist/
+npm run preview    # serve the production build locally
+```
+
+The game is a pure client-side app: no backend or API keys are needed. All simulation and
+save data live in the browser (sql.js SQLite database persisted to IndexedDB).
+
+Data regeneration (only needed if the geography changes; requires Python with pyshp/shapely):
+
+```bash
+npm run geo     # Natural Earth -> public/data/*.geojson, cities.json, graph.json, seed.json
+npm run flags   # public/flags/*.svg
+```
+
+Raw Natural Earth files under `10m_cultural/` are source inputs and are never modified;
+they stay untracked. Only compact derived layers are committed.
+
+## Architecture
+
+- `src/sim/` — deterministic, framework-free simulation core (no DOM, no `Math.random`):
+  - `init.ts` builds a fresh `GameState` from static world data + country seed stats.
+  - `engine.ts` advances one day at a time in a fixed order: construction, research, intel,
+    department of war, AI, proposals, events, then monthly economy/resources on day 1.
+  - `economy.ts`, `resources.ts`, `military.ts`, `construction.ts`, `research.ts`,
+    `intel.ts`, `diplomacy.ts`, `ai.ts`, `events.ts`, `warDepartment.ts`, `actions.ts`.
+  - RNG is seeded (`rng.ts`) so identical commands produce identical outcomes.
+- `src/db/persistence.ts` — sql.js (SQLite WASM) database persisted as bytes to IndexedDB;
+  save slots hold a JSON snapshot of the full `GameState`. `src/db/schema.sql` contains the
+  PostgreSQL-friendly relational schema for a future server backend.
+- `src/store.ts` — Zustand app state: active screen, game, clock, selections, modals, settings,
+  save list and actions that delegate to `src/sim/` and persistence.
+- `src/components/` — React UI: main menu, New Game country picker, Load/Settings/Credits/Tutorial
+  screens, the game shell (`TopBar`, `BottomBar`, `RightSidebar`, `GameModals`, `MapView`) and
+  the 12 ministry panels under `src/components/panels/`.
+- `src/components/MapView.tsx` — MapLibre GL JS vector world map driven by GeoJSON in
+  `public/data/`: country/province selection, 9 map modes, city/battle/unit overlays, search,
+  reset camera, hover tooltips.
+- `src/styles.css` — complete design system and responsive layout (desktop + tablet).
+
+## Delegated military command
+
+The player is head of government, not commander-in-chief. The Department of War is an AI
+ministry that declares war, moves and recruits formations, and negotiates/executes peace.
+The player shapes military policy only through:
+
+- **Doctrine** (defensive / balanced / offensive) and **standing orders**
+  (hold / defend / advance / all-out).
+- **War authorisation requests** against a target country, with a war goal
+  (punitive / conquer with selected claimed provinces / regime change). The department
+  reviews casus belli, force correlation, treasury and existing fronts, then approves or
+  refuses and records its reasoning.
+- **War directives** for each active war: peace stance (seek peace / press aims / fight on),
+  claimed provinces, reparations and demilitarisation goals.
+- **Peace requests**: the department evaluates the current front and directive, opens
+  negotiations and accepts/refuses settlements on the government's behalf.
+
+There are deliberately no player buttons to order units, recruit directly, declare war
+directly or impose peace terms directly.
+
+## Save, load and continue
+
+- Manual snapshots and an autosave slot (every 30 simulated days) are stored in SQLite
+  (sql.js) and persisted to IndexedDB. Saves can be listed, loaded, deleted or exported.
+- The main menu shows **CONTINUE** when any save exists; **LOAD GAME** lists all slots.
+- In-game speed controls: pause (pauses the simulation completely), 1×, 2×, 5×, 10×.
+- Settings (audio toggle/volume, map detail, autosave) persist in localStorage.
+
+## Cloudflare Pages
+
+Build command `npm run build`, output directory `dist`, framework preset Vite, Node 22.
+`vite.config.ts` uses `base: './'` so the static bundle also works from any sub-path.
+No environment variables or server functions are required.
+
+## Data and licences
+
+See `CREDITS.md` for full source and licence notes. In short: boundaries and populated places
+derive from Natural Earth (public domain); flags come from flagcdn.com at build time; icons
+from Lucide (ISC); fonts under the SIL Open Font License. All invented economic/military
+statistics are scenario assumptions for gameplay, not real-world intelligence.
+
+---
+
+# 27. MVP CHECKLIST
+
+Mirrors GitHub Issue #1. Checked items are implemented and verified.
+
+## M1 — Playable prototype
+- [x] Map data pipeline (Natural Earth → countries/provinces/cities/graph, flags)
+- [x] App scaffold, design tokens, boot screen, green production build
+- [x] Simulation core: deterministic init, daily/monthly engine, resources, economy, military, research, construction, intel, events
+- [x] Delegated military: Department of War (head of government sets doctrine, standing orders, war goals, peace directives; department declares war, commands units, recruits, negotiates peace)
+- [x] AI countries: budgets, research, construction, procurement, diplomacy, war declarations, peace settlements
+- [x] Zustand store + day clock (pause / 1× / 2× / 5× / 10×; pause fully stops simulation)
+- [x] Map screen: MapLibre world map, 9 map modes, selection, tooltips, search, reset camera, units/battles
+- [x] New Game flow: interactive country picker, stats, search, 4 difficulties, 2 scenarios
+- [x] Core panels: Overview, Government, Economy, Military (War Dept), Diplomacy, Intelligence, Research, Industry, Infrastructure, Population, Trade, Statistics
+- [x] Contextual right sidebar, bottom notification/chart bar, event/choice modals
+- [x] Save/load: SQLite (sql.js) snapshot ↔ IndexedDB slots, autosave, manual slots, continue
+- [x] Cloudflare Pages deployment green (Vite preset, `npm run build`, output `dist`)
+
+## M2 — Complete MVP
+- [x] All 9 map modes tuned and verified; double-click focus; cities/capitals toggle; map detail setting
+- [x] Full diplomacy actions: treaties, sanctions, aid, access, proposals, reputation, break treaty
+- [x] Peace settlement options: province transfers, reparations, demilitarisation, independence restoration, capitulation
+- [x] Dynamic events with choices across all categories + elections
+- [x] Full research UI (10 categories × 3 tiers) and construction queue UI (13 building types)
+- [x] Intelligence missions + agency upgrades UI
+- [x] Guided tutorial, Settings (sound/map detail), Credits, audio
+- [x] Main menu, Load screen, multiple save slots, delete/overwrite
+- [x] Vitest suite covering acceptance criteria (economy, budget, capture transfers, movement, war→battle→capture, AI, diplomacy, save/load round-trip, determinism)
+- [x] README, CREDITS, DATA_SOURCES (Natural Earth public domain, scenario assumptions, pipeline commands)
+- [x] Browser verification (desktop + tablet responsive), bug fixes, polish pass
+
+## Data / legal notes
+- Raw Natural Earth `10m_cultural/` stays untracked; derived compact layers in `public/data/`.
+- All invented gameplay statistics are labelled as scenario assumptions in-game and in docs.
+
+## Acceptance criteria mapping (Section 24)
+1. Browser launch — `npm run dev` / static `dist/` build. 2. New game — New Game screen with 258 countries,
+   4 difficulties, 2 scenarios. 3. Country selection — map click or country list. 4. Map data loads —
+   MapLibre renders Natural Earth derived GeoJSON. 5. Province selection — click a province. 6. Province
+   stats — right sidebar details and map tooltip. 7. Pause/resume — clock controls; pause halts ticks.
+   8. Economy updates — monthly budget, resources, growth and history. 9. Budget changes affect finances —
+   tax/spending/policy actions feed `computeBudget`. 10–14. Recruitment, movement, declaration of war,
+   battles and ownership transfer are executed by the Department of War on the player's behalf and by AI
+   countries; covered in `src/sim/sim.test.ts`. 15. Country colours follow ownership via map modes.
+   16. AI countries act daily. 17. Diplomacy actions adjust relations, treaties, sanctions and trade.
+   18–19. Save/reload and post-load continuation via SQLite-to-IndexedDB snapshots. 20. All visible controls
+   call real store/sim actions; no placeholder buttons.
