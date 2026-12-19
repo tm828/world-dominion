@@ -89,6 +89,8 @@ export type MapMode =
   | 'infrastructure'
   | 'terrain';
 
+export type PolicyKey = 'immigration' | 'trade' | 'welfare' | 'environment' | 'business' | 'conscription' | 'justice';
+
 export type Severity = 'info' | 'good' | 'warning' | 'critical';
 export type EventCategory = 'economy' | 'military' | 'diplomacy' | 'domestic' | 'research' | 'intel' | 'world';
 export type PanelId =
@@ -614,4 +616,4 @@ export interface ActionResult {
   message: string;
 }
 
-export type Screen = 'menu' | 'newgame' | 'load' | 'settings' | 'credits' | 'game';
+export type Screen = 'menu' | 'newgame' | 'load' | 'settings' | 'credits' | 'tutorial' | 'game';

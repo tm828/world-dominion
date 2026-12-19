@@ -647,6 +647,27 @@ function attemptPeace(state: GameState, c: Country, war: War, byOwner: Map<strin
   return false;
 }
 
+/** Player asks the department to open peace talks immediately under the current directive. */
+export function requestPeaceTalks(state: GameState, warId: string): ActionResult {
+  const c = state.countries[state.meta.playerCountryId];
+  const war = state.wars[warId];
+  if (!c?.alive) return { ok: false, message: 'Country is not active.' };
+  if (!war || war.status !== 'active') return { ok: false, message: 'That war is not active.' };
+  if (!warSideOf(war, c.id)) return { ok: false, message: 'Not a belligerent in this war.' };
+  const d = getWarDirective(state, warId, c.id) as WarDirective;
+  if (d.stance === 'fight_on') {
+    return { ok: false, message: 'The current directive is to fight on. Change the war directive to seek peace or press our aims before requesting talks.' };
+  }
+  war.lastPeaceOfferDay = -999;
+  const ended = attemptPeace(state, c, war, new Map());
+  if (ended) {
+    notifyPlayer(state, 'diplomacy', 'good', c.warDepartment.lastReport);
+    return { ok: true, message: c.warDepartment.lastReport };
+  }
+  notifyPlayer(state, 'diplomacy', 'info', c.warDepartment.lastReport || 'The department made a peace overture, but no settlement was reached.');
+  return { ok: true, message: c.warDepartment.lastReport || 'The department made a peace overture, but no settlement was reached.' };
+}
+
 function updatePlayerReport(state: GameState, c: Country): void {
   const day = state.meta.day;
   const wars = warsOf(state, c.id);

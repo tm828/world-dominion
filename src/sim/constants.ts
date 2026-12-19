@@ -324,7 +324,8 @@ export const PERSONALITIES: Record<Personality, PersonalityDef> = {
 
 export const PERSONALITY_IDS = Object.keys(PERSONALITIES) as Personality[];
 
-export type PolicyKey = 'immigration' | 'trade' | 'welfare' | 'environment' | 'business' | 'conscription' | 'justice';
+export type { PolicyKey } from '../types';
+import type { PolicyKey } from '../types';
 
 export interface PolicyDef {
   key: PolicyKey;
