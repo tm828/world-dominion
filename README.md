@@ -29,10 +29,6 @@ Map:
 - GeoJSON for geographic features.
 - Natural Earth datasets supplied by the user.
 
-Backend:
-- Node.js
-- Express
-- TypeScript
 
 Database:
 - SQLite for the initial MVP.
