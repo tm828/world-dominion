@@ -8,6 +8,8 @@ import { Badge, Empty, SliderRow } from './ui';
 
 function BackButton({ label = 'Back' }: { label?: string }) {
   const setScreen = useApp((s) => s.setScreen);
+  const screen = useApp((s) => s.screen);
+  const prevScreen = useApp((s) => s.prevScreen);
   const game = useApp((s) => s.game);
   const sound = useApp((s) => s.sound);
   return (
@@ -16,7 +18,8 @@ function BackButton({ label = 'Back' }: { label?: string }) {
       className="btn btn-ghost"
       onClick={() => {
         sound('click');
-        setScreen(game ? 'game' : 'menu');
+        const target = prevScreen && prevScreen !== screen ? prevScreen : game ? 'game' : 'menu';
+        setScreen(target);
       }}
     >
       <ArrowLeft size={16} /> {label}

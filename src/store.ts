@@ -26,6 +26,11 @@ const DEFAULT_SETTINGS: Settings = {
 
 const SETTINGS_KEY = 'world-dominion-settings-v1';
 
+/** On narrow/tablet viewports the context sidebar overlays the map, so keep it closed until requested. */
+function defaultRightOpen(): boolean {
+  return typeof window === 'undefined' || window.innerWidth > 1080;
+}
+
 export function loadSettings(): Settings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
@@ -52,6 +57,7 @@ export interface Toast {
 
 export interface AppState {
   screen: Screen;
+  prevScreen: Screen | null;
   game: GameState | null;
   selectedProvinceId: string | null;
   selectedCountryId: string | null;
@@ -97,13 +103,14 @@ let toastSeq = 0;
 
 export const useApp = create<AppState>((set, get) => ({
   screen: 'menu',
+  prevScreen: null,
   game: null,
   selectedProvinceId: null,
   selectedCountryId: null,
   mapMode: 'political',
   panel: 'overview',
   leftCollapsed: false,
-  rightOpen: true,
+  rightOpen: defaultRightOpen(),
   bottomOpen: false,
   modal: null,
   settings: loadSettings(),
@@ -112,7 +119,10 @@ export const useApp = create<AppState>((set, get) => ({
   savedFlash: 0,
   showEventLog: false,
 
-  setScreen: (screen) => set({ screen }),
+  setScreen: (screen) => {
+    const current = get().screen;
+    set({ prevScreen: current === screen ? get().prevScreen : current, screen });
+  },
   updateSettings: (patch) => {
     const settings = { ...get().settings, ...patch };
     persistSettings(settings);
@@ -133,7 +143,7 @@ export const useApp = create<AppState>((set, get) => ({
       mapMode: 'political',
       panel: 'overview',
       modal: null,
-      rightOpen: true,
+      rightOpen: defaultRightOpen(),
       bottomOpen: false,
     });
     get().sound('confirm');
@@ -152,6 +162,7 @@ export const useApp = create<AppState>((set, get) => ({
       selectedCountryId: game.meta.playerCountryId,
       modal: null,
       panel: 'overview',
+      rightOpen: defaultRightOpen(),
     });
     get().sound('confirm');
     return true;
@@ -229,10 +240,10 @@ export const useApp = create<AppState>((set, get) => ({
       set({ selectedProvinceId: null });
       return;
     }
-    set({ selectedProvinceId: id, selectedCountryId: g.provinces[id].ownerId });
+    set({ selectedProvinceId: id, selectedCountryId: g.provinces[id].ownerId, rightOpen: true });
   },
   selectCountry: (id) => {
-    set({ selectedCountryId: id, selectedProvinceId: null });
+    set({ selectedCountryId: id, selectedProvinceId: null, rightOpen: true });
   },
   setMapMode: (mode) => {
     set({ mapMode: mode });
