@@ -33,8 +33,9 @@ import {
   warSideLeader,
   warView,
 } from './diplomacy';
-import { homePort, orderMove, recruitUnit, recruitmentCost, findPath } from './military';
+import { homePort, isCoastalProvince, orderMove, recruitUnit, recruitmentCost, findPath } from './military';
 import { clamp } from './rng';
+import { getWorld } from './worldData';
 
 // ---------------------------------------------------------------------------
 // Directive accessors
@@ -444,46 +445,54 @@ export function departmentAcceptsPeace(state: GameState, proposerId: string, war
 // Daily department operations: recruitment, campaigns, peace feelers
 // ---------------------------------------------------------------------------
 
-function pickRecruitType(state: GameState, c: Country, atWarNow: boolean): UnitType | null {
-  const units = countryUnits(state, c.id);
+function pickRecruitType(state: GameState, c: Country, atWarNow: boolean, prefetchedUnits?: Unit[]): UnitType | null {
+  // Peacetime build-up only when the government has ordered an advance posture
+  const orders = c.warDepartment.standingOrders;
+  if (!atWarNow && orders !== 'advance' && orders !== 'all_out') return null;
+  const port = homePort(state, c.id);
+  if (!atWarNow) {
+    const units = prefetchedUnits ?? countryUnits(state, c.id);
+    let army = 0, air = 0, navy = 0;
+    for (const u of units) {
+      if (u.branch === 'army') army++;
+      else if (u.branch === 'air') air++;
+      else navy++;
+    }
+    if (army < 6) return 'infantry';
+    if (air < 2) return 'fighter';
+    if (port && navy < 2) return 'frigate';
+    if (army < 12) return 'infantry';
+    return null;
+  }
+  const units = prefetchedUnits ?? countryUnits(state, c.id);
   let army = 0, air = 0, navy = 0;
   for (const u of units) {
     if (u.branch === 'army') army++;
     else if (u.branch === 'air') air++;
     else navy++;
   }
-  const port = homePort(state, c.id);
-  if (atWarNow) {
-    if (army < 4) return 'infantry';
-    if (army < 10 && army <= air * 2 + navy * 2) return c.gdp > 200000 && army > 5 ? 'mechanised' : 'infantry';
-    if (air < 3) return 'fighter';
-    if (port && navy < 3) return 'frigate';
-    if (army < 16) return c.educationIndex > 0.55 ? 'armoured' : 'infantry';
-    if (air < 6) return 'fighter';
-    return null;
-  }
-  // Peacetime build-up only when the government has ordered an advance posture
-  const orders = c.warDepartment.standingOrders;
-  if (orders !== 'advance' && orders !== 'all_out') return null;
-  if (army < 6) return 'infantry';
-  if (air < 2) return 'fighter';
-  if (port && navy < 2) return 'frigate';
-  if (army < 12) return 'infantry';
+  if (army < 4) return 'infantry';
+  if (army < 10 && army <= air * 2 + navy * 2) return c.gdp > 200000 && army > 5 ? 'mechanised' : 'infantry';
+  if (air < 3) return 'fighter';
+  if (port && navy < 3) return 'frigate';
+  if (army < 16) return c.educationIndex > 0.55 ? 'armoured' : 'infantry';
+  if (air < 6) return 'fighter';
   return null;
 }
 
-function manageRecruitment(state: GameState, c: Country, atWarNow: boolean): void {
+function manageRecruitment(state: GameState, c: Country, atWarNow: boolean, prefetchedUnits?: Unit[]): void {
   if (c.demilitarizedUntilDay > state.meta.day) return;
   const active = Object.values(state.recruitment).filter((r) => r.countryId === c.id);
   const maxActive = atWarNow ? 2 : 1;
   if (active.length >= maxActive) return;
-  const type = pickRecruitType(state, c, atWarNow);
+  const type = pickRecruitType(state, c, atWarNow, prefetchedUnits);
   if (!type) return;
   const rc = recruitmentCost(state, c, type);
   const buffer = atWarNow ? 1.8 : 3.5;
   if (c.treasury < rc.cost * buffer) return;
   if (c.manpower < rc.personnel) return;
-  if (countryUnits(state, c.id).length > (atWarNow ? 48 : 28)) return;
+  const unitCount = (prefetchedUnits ?? countryUnits(state, c.id)).length;
+  if (unitCount > (atWarNow ? 48 : 28)) return;
   const provinceId =
     type === 'frigate' || UNIT_TYPES[type].branch === 'navy'
       ? homePort(state, c.id)?.id
@@ -502,42 +511,108 @@ function ownedProvinceIdSet(state: GameState, countryId: string): Set<string> {
   return out;
 }
 
-function pickTargetsForWar(state: GameState, war: War, countryId: string, directive: WarDirective, aggression: number): string[] {
+function pickTargetsForWar(
+  state: GameState,
+  war: War,
+  countryId: string,
+  directive: WarDirective,
+  aggression: number,
+  byOwner?: Map<string, Province[]>,
+): string[] {
   const side = warSideOf(war, countryId);
   if (!side) return [];
   const oppSide = side === 'attacker' ? 'defender' : 'attacker';
   const oppMembers = new Set((oppSide === 'attacker' ? war.attackers : war.defenders).map((s) => s.countryId));
   const propMembers = new Set((side === 'attacker' ? war.attackers : war.defenders).map((s) => s.countryId));
+  // The coalition war leader runs the offensive campaign; other members defend their own territory.
+  const isLeader = warSideLeader(state, war, side) === countryId;
   const targets: string[] = [];
   const add = (pid: string) => {
     if (!targets.includes(pid)) targets.push(pid);
   };
-  // 1. Retake our own or allied core provinces occupied by the enemy
-  for (const pid of state.provinceOrder) {
-    const p = state.provinces[pid];
-    if (propMembers.has(p.coreOwnerId) && oppMembers.has(p.ownerId)) add(pid);
+  const owners = byOwner ?? new Map<string, Province[]>();
+  const world = getWorld();
+  const landAdj = world.graph.land;
+  const seaAdj = world.graph.sea;
+  const provAt = (idx: number): Province | undefined => state.provinces[world.provinceByIdx[idx]?.id];
+
+  // Own/allied provinces and enemy-occupied provinces, grouped from byOwner.
+  const enemyOwned: Province[] = [];
+  for (const oid of oppMembers) {
+    const list = owners.get(oid);
+    if (list) enemyOwned.push(...list);
   }
-  // 2. Claimed enemy provinces
+  // 1. Retake our own core provinces occupied by the enemy.
+  // Non-leading coalition members only defend their own territory and do not run a global offensive.
+  if (!isLeader) {
+    for (const p of enemyOwned) {
+      if (propMembers.has(p.coreOwnerId)) add(p.id);
+    }
+    return targets;
+  }
+  const ownSideProvs: Province[] = [];
+  for (const cid of propMembers) {
+    const list = owners.get(cid);
+    if (list) ownSideProvs.push(...list);
+  }
+  // The war leader also retakes coalition core provinces occupied by the enemy.
+  for (const p of enemyOwned) {
+    if (targets.length >= 6) break;
+    if (propMembers.has(p.coreOwnerId)) add(p.id);
+  }
+
+  // 2. Front-line enemy provinces: enemy-held provinces adjacent (land or sea) to our side.
+  const frontier = new Set<string>();
+  for (const p of ownSideProvs) {
+    const scan = (adj: number[][]) => {
+      const arr = adj[p.idx];
+      if (!arr) return;
+      for (let k = 0; k < arr.length; k++) {
+        const np = provAt(arr[k]);
+        if (np && oppMembers.has(np.ownerId) && !propMembers.has(np.ownerId)) frontier.add(np.id);
+      }
+    };
+    scan(landAdj);
+    scan(seaAdj);
+  }
   for (const pid of directive.claimProvinceIds) {
-    const p = state.provinces[pid];
-    if (p && oppMembers.has(p.coreOwnerId) && !propMembers.has(p.ownerId)) add(pid);
+    if (frontier.has(pid)) add(pid);
   }
-  // 3. Offensive targets when the department is allowed to press
-  if (aggression >= 0) {
-    const enemyProvs = state.provinceOrder
+  if (aggression >= 0 && isLeader) {
+    const list = [...frontier]
       .map((id) => state.provinces[id])
-      .filter((p) => oppMembers.has(p.ownerId) && !targets.includes(p.id))
+      .filter((p): p is Province => !!p && !targets.includes(p.id))
       .sort((a, b) => b.victoryPoints + (b.isCapital ? 25 : 0) - (a.victoryPoints + (a.isCapital ? 25 : 0)));
-    for (const p of enemyProvs.slice(0, 4)) add(p.id);
+    for (const p of list.slice(0, 4)) add(p.id);
+  }
+  // Fallback: if no front province was found (e.g. isolated islands with incomplete graph), aim for the enemy capital.
+  if (targets.length === 0) {
+    for (const oid of oppMembers) {
+      const cap = state.countries[oid]?.capitalProvinceId;
+      if (cap && state.provinces[cap] && oppMembers.has(state.provinces[cap].ownerId)) {
+        add(cap);
+        break;
+      }
+    }
   }
   return targets;
 }
 
-function commandCampaign(state: GameState, c: Country, atWarNow: boolean): void {
-  const units = countryUnits(state, c.id).filter((u) => !u.battleId && u.path.length === 0 && u.status !== 'moving');
-  if (!atWarNow || units.length === 0) return;
+function commandCampaign(
+  state: GameState,
+  c: Country,
+  atWarNow: boolean,
+  prefetchedUnits?: Unit[],
+  prefetchedWars?: War[],
+  byOwner?: Map<string, Province[]>,
+): void {
+  if (!atWarNow) return;
+  const allUnits = prefetchedUnits ?? countryUnits(state, c.id);
+  const units = allUnits.filter((u) => !u.battleId && u.path.length === 0 && u.status !== 'moving');
+  if (units.length === 0) return;
   const wd = c.warDepartment;
-  for (const war of warsOf(state, c.id)) {
+  for (const war of prefetchedWars ?? warsOf(state, c.id)) {
+    if (war.status !== 'active') continue;
     const directive = getWarDirective(state, war.id, c.id) as WarDirective;
     const view = warView(state, war, c.id);
     const days = state.meta.day - war.startedDay;
@@ -554,24 +629,25 @@ function commandCampaign(state: GameState, c: Country, atWarNow: boolean): void 
     if (view <= -25) aggression -= 1;
     // The opening weeks are always active: the department probes and defends
     if (days < 14) aggression = Math.max(aggression, 0);
-    const targets = pickTargetsForWar(state, war, c.id, directive, aggression);
+    const targets = pickTargetsForWar(state, war, c.id, directive, aggression, byOwner);
     if (targets.length === 0) continue;
+    const frontTargets = targets.map((tid) => state.provinces[tid]).filter((p): p is Province => !!p);
     const idle = units.filter((u) => !u.path.length && !u.battleId);
     if (idle.length === 0) break;
     // Allocate units across targets; prefer not to leave the capital undefended when on the defensive
-    const maxCommit = aggression >= 1 ? idle.length : aggression === 0 ? Math.max(1, Math.ceil(idle.length * 0.7)) : idle.filter((u) => targets.some((t) => state.provinces[t]?.ownerId !== c.id && state.provinces[t]?.ownerId !== c.id)).length;
+    const maxCommit = aggression >= 1 ? idle.length : aggression === 0 ? Math.max(1, Math.ceil(idle.length * 0.7)) : idle.filter((u) => frontTargets.some((t) => t.ownerId !== c.id)).length;
     let sent = 0;
     for (let i = 0; i < idle.length && sent < maxCommit; i++) {
       const u = idle[i];
       if (u.path.length > 0 || u.battleId) continue;
+      const seaUnit = u.branch === 'navy' || UNIT_TYPES[u.type].seaOnly;
+      const unitTargets = seaUnit ? frontTargets.filter((t) => isCoastalProvince(t)) : frontTargets;
+      if (unitTargets.length === 0) continue;
       let ordered = false;
-      for (let t = 0; t < targets.length && !ordered; t++) {
-        const targetId = targets[(i + t) % targets.length];
-        if (targetId === u.locationId) continue;
-        // Do not try to walk into neutral territory; only own/allied/at-war targets.
-        const target = state.provinces[targetId];
-        if (!target) continue;
-        const res = orderMove(state, u.id, targetId);
+      for (let t = 0; t < unitTargets.length && !ordered; t++) {
+        const target = unitTargets[(i + t) % unitTargets.length];
+        if (target.id === u.locationId) continue;
+        const res = orderMove(state, u.id, target.id);
         if (res.ok) ordered = true;
       }
       if (ordered) sent++;
@@ -691,18 +767,38 @@ function updatePlayerReport(state: GameState, c: Country): void {
   c.warDepartment.lastReportDay = day;
 }
 
+function addWar(map: Map<string, War[]>, countryId: string, war: War): void {
+  const arr = map.get(countryId);
+  if (!arr) map.set(countryId, [war]);
+  else if (!arr.includes(war)) arr.push(war);
+}
+
 /** Run one day of Department of War activity for every active country. */
 export function runDailyWarDepartment(state: GameState, byOwner: Map<string, Province[]>): void {
   const day = state.meta.day;
+  // Index units and active wars by country once per day instead of rescanning for every country.
+  const unitsByCountry = new Map<string, Unit[]>();
+  for (const u of Object.values(state.units)) {
+    const arr = unitsByCountry.get(u.countryId);
+    if (arr) arr.push(u);
+    else unitsByCountry.set(u.countryId, [u]);
+  }
+  const warsByCountry = new Map<string, War[]>();
+  for (const w of Object.values(state.wars)) {
+    if (w.status !== 'active') continue;
+    for (const s of w.attackers) addWar(warsByCountry, s.countryId, w);
+    for (const s of w.defenders) addWar(warsByCountry, s.countryId, w);
+  }
   for (const c of Object.values(state.countries)) {
     if (!c.alive) continue;
+    const myUnits = unitsByCountry.get(c.id) ?? [];
+    const myWars = warsByCountry.get(c.id) ?? [];
     processAuthorisations(state, c.id);
     // Drop directives for wars that have ended
     for (const wid of Object.keys(c.warDepartment.warDirectives)) {
       const w = state.wars[wid];
       if (!w || w.status !== 'active') delete c.warDepartment.warDirectives[wid];
     }
-    const myWars = warsOf(state, c.id).filter((w) => w.status === 'active');
     // New wars: initialise directives
     for (const w of myWars) {
       if (!c.warDepartment.warDirectives[w.id]) {
@@ -726,10 +822,10 @@ export function runDailyWarDepartment(state: GameState, byOwner: Map<string, Pro
       if (w.status !== 'active') continue;
       attemptPeace(state, c, w, byOwner);
     }
-    const stillAtWar = warsOf(state, c.id).some((w) => w.status === 'active');
+    const stillAtWar = myWars.some((w) => w.status === 'active');
     // Mobilisation is AI-managed; only run daily recruitment when due to avoid order spam
-    if (day > 0) manageRecruitment(state, c, stillAtWar);
-    commandCampaign(state, c, stillAtWar);
+    if (day > 0) manageRecruitment(state, c, stillAtWar, myUnits);
+    commandCampaign(state, c, stillAtWar, myUnits, myWars, byOwner);
     if (c.id === state.meta.playerCountryId && (day === 0 || day - c.warDepartment.lastReportDay >= 7)) {
       updatePlayerReport(state, c);
     }

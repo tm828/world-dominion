@@ -227,6 +227,18 @@ export function edgeDays(state: GameState, unit: Unit, fromId: string, toId: str
   return { days: clamp(days, 0.5, 24), viaSea };
 }
 
+// Per-day path cache. Reachability depends on ownership, wars and access, which are
+// stable during the department planning phase of a day; clearing on the day change
+// avoids recomputing identical failed Dijkstra searches for every idle formation.
+let pathCacheDay = -1;
+const pathCache = new Map<string, string[] | null>();
+
+/** Invalidate cached routes after ownership, war or access changes. */
+export function clearPathCache(): void {
+  pathCache.clear();
+  pathCacheDay = -1;
+}
+
 /** Dijkstra over the province graph. Returns province ids excluding the start, or null. */
 export function findPath(state: GameState, countryId: string, fromId: string, toId: string, unitType?: UnitType): string[] | null {
   if (fromId === toId) return [];
@@ -234,17 +246,54 @@ export function findPath(state: GameState, countryId: string, fromId: string, to
   const start = state.provinces[fromId];
   const target = state.provinces[toId];
   if (!start || !target) return null;
+  const day = state.meta.day;
+  if (pathCacheDay !== day) {
+    pathCacheDay = day;
+    pathCache.clear();
+  }
+  const cacheKey = `${countryId}|${fromId}|${toId}|${unitType ?? ''}`;
+  const cached = pathCache.get(cacheKey);
+  if (cached !== undefined) return cached ? cached.slice() : null;
   const def = unitType ? UNIT_TYPES[unitType] : null;
   const targetOwner = target.ownerId;
-  const hostileTarget = targetOwner !== countryId && atWar(state, countryId, targetOwner) && !sameWarSide(state, countryId, targetOwner);
   const seaOnly = def?.seaOnly ?? false;
 
-  const allowed = (prov: Province): boolean => {
-    if (prov.ownerId === countryId) return true;
-    if (prov.ownerId === targetOwner) return true; // target country (only its final province is entered, intermediates are skipped below)
-    if (sameWarSide(state, countryId, prov.ownerId)) return true;
-    if (haveAccess(state, prov.ownerId, countryId)) return true;
+  // Precompute war/access sets once per path query (these were previously
+  // re-evaluated for every edge relaxed by Dijkstra).
+  const ownSide = new Set<string>([countryId]);
+  const enemies = new Set<string>();
+  for (const w of Object.values(state.wars)) {
+    if (w.status !== 'active') continue;
+    const sa = warSideOf(w, countryId);
+    if (!sa) continue;
+    const sameList = sa === 'attacker' ? w.attackers : w.defenders;
+    const oppList = sa === 'attacker' ? w.defenders : w.attackers;
+    for (const s of sameList) ownSide.add(s.countryId);
+    for (const s of oppList) enemies.add(s.countryId);
+  }
+  const access = new Set<string>();
+  const suffix = `>${countryId}`;
+  for (const key of Object.keys(state.access)) {
+    if (key.endsWith(suffix)) access.add(key.slice(0, -suffix.length));
+  }
+  for (const [key, r] of Object.entries(state.relations)) {
+    if (!r.alliance) continue;
+    const sep = key.indexOf('|');
+    const a = key.slice(0, sep);
+    const b = key.slice(sep + 1);
+    if (a === countryId) access.add(b);
+    else if (b === countryId) access.add(a);
+  }
+  const hostileTarget = targetOwner !== countryId && enemies.has(targetOwner) && !ownSide.has(targetOwner);
+  const canEnter = (owner: string): boolean => {
+    if (owner === countryId || owner === targetOwner) return true;
+    if (ownSide.has(owner)) return true;
+    if (access.has(owner)) return true;
     return false;
+  };
+  const blockedIntermediate = (owner: string): boolean => {
+    if (hostileTarget && owner === targetOwner) return true;
+    return enemies.has(owner) && owner !== countryId && !ownSide.has(owner);
   };
 
   const n = world.graph.land.length;
@@ -297,29 +346,28 @@ export function findPath(state: GameState, countryId: string, fromId: string, to
     const curOwner = curProv.ownerId;
     const isTargetOwnerIntermediate = curOwner === targetOwner && idx !== startIdx;
 
-    const land = seaOnly ? [] : world.graph.land[idx];
+    const land = seaOnly ? null : world.graph.land[idx];
     const sea = world.graph.sea[idx];
     // Expand land edges
-    for (let k = 0; k < land.length; k++) {
-      const j = land[k];
-      if (visited[j]) continue;
-      // navy cannot use land; air can use everything; army uses both
-      const jProv = state.provinces[world.provinceByIdx[j].id];
-      const isTarget = j === targetIdx;
-      if (!isTarget) {
-        if (!allowed(jProv)) continue;
-        // Do not route through the target country's other provinces while at war with it
-        if (hostileTarget && jProv.ownerId === targetOwner) continue;
-        if (atWar(state, countryId, jProv.ownerId) && jProv.ownerId !== countryId && !sameWarSide(state, countryId, jProv.ownerId)) continue;
-      }
-      // From a hostile-target-country intermediate node, only allow moving onward if it wasn't hostile (we never enter those)
-      void isTargetOwnerIntermediate;
-      const cost = 1;
-      const nd = d + cost;
-      if (nd < dist[j]) {
-        dist[j] = nd;
-        prev[j] = idx;
-        push(nd, j);
+    if (land) {
+      for (let k = 0; k < land.length; k++) {
+        const j = land[k];
+        if (visited[j]) continue;
+        const isTarget = j === targetIdx;
+        if (!isTarget) {
+          const owner = state.provinces[world.provinceByIdx[j].id].ownerId;
+          if (!canEnter(owner)) continue;
+          // Do not route through the target country's other provinces while at war with it
+          if (blockedIntermediate(owner)) continue;
+        }
+        // From a hostile-target-country intermediate node, only allow moving onward if it wasn't hostile (we never enter those)
+        void isTargetOwnerIntermediate;
+        const nd = d + 1;
+        if (nd < dist[j]) {
+          dist[j] = nd;
+          prev[j] = idx;
+          push(nd, j);
+        }
       }
     }
     // Expand sea edges
@@ -327,16 +375,14 @@ export function findPath(state: GameState, countryId: string, fromId: string, to
       const j = sea[k];
       if (visited[j]) continue;
       if (def && def.branch === 'army' && seaOnly) continue;
-      const jProv = state.provinces[world.provinceByIdx[j].id];
       const isTarget = j === targetIdx;
       if (!isTarget) {
-        if (!allowed(jProv)) continue;
-        if (hostileTarget && jProv.ownerId === targetOwner) continue;
-        if (atWar(state, countryId, jProv.ownerId) && jProv.ownerId !== countryId && !sameWarSide(state, countryId, jProv.ownerId)) continue;
+        const owner = state.provinces[world.provinceByIdx[j].id].ownerId;
+        if (!canEnter(owner)) continue;
+        if (blockedIntermediate(owner)) continue;
       }
       // Naval units can move on any sea edge; other units may only use sea edges touching their own/allied/access coast or the target.
-      const cost = seaOnly ? 1 : 2.3;
-      const nd = d + cost;
+      const nd = d + (seaOnly ? 1 : 2.3);
       if (nd < dist[j]) {
         dist[j] = nd;
         prev[j] = idx;
@@ -344,15 +390,23 @@ export function findPath(state: GameState, countryId: string, fromId: string, to
       }
     }
   }
-  if (!isFinite(dist[targetIdx])) return null;
+  if (!isFinite(dist[targetIdx])) {
+    pathCache.set(cacheKey, null);
+    return null;
+  }
   const path: string[] = [];
   let cur = targetIdx;
   while (cur !== startIdx && cur !== -1) {
     path.push(world.provinceByIdx[cur].id);
     cur = prev[cur];
   }
-  if (cur === -1) return null;
-  return path.reverse();
+  if (cur === -1) {
+    pathCache.set(cacheKey, null);
+    return null;
+  }
+  path.reverse();
+  pathCache.set(cacheKey, path.slice());
+  return path;
 }
 
 function prepareNextEdge(state: GameState, unit: Unit): void {
@@ -927,6 +981,7 @@ function resolveBattleDay(state: GameState, battle: Battle, touched: Set<string>
 export function captureProvince(state: GameState, prov: Province, newOwnerId: string, touched: Set<string>): void {
   const oldOwnerId = prov.ownerId;
   if (oldOwnerId === newOwnerId) return;
+  clearPathCache();
   const newOwner = state.countries[newOwnerId];
   const oldOwner = state.countries[oldOwnerId];
   if (!newOwner) return;
@@ -1066,6 +1121,7 @@ export function eliminateCountry(state: GameState, countryId: string, byCountryI
 }
 
 export function endWar(state: GameState, war: War, result: string): void {
+  clearPathCache();
   war.status = 'ended';
   war.endedDay = state.meta.day;
   war.result = result;
@@ -1127,11 +1183,16 @@ export function updateWarscore(state: GameState, war: War): void {
 // Daily military pass
 // ---------------------------------------------------------------------------
 
-function dailyUnitUpkeep(state: GameState, unit: Unit, c: Country, touched: Set<string>): void {
+interface UpkeepContext {
+  atWarNow: boolean;
+  upkeepNeeded: number;
+}
+
+function dailyUnitUpkeep(state: GameState, unit: Unit, c: Country, touched: Set<string>, ctx: UpkeepContext): void {
   const day = state.meta.day;
   const def = UNIT_TYPES[unit.type];
-  const atWarNow = warsOf(state, c.id).length > 0;
-  const upkeepNeeded = militaryUpkeep(state, c.id);
+  const atWarNow = ctx.atWarNow;
+  const upkeepNeeded = ctx.upkeepNeeded;
   const spend = militarySpendActual(c);
   const ratio = upkeepNeeded > 0 ? spend / upkeepNeeded : 1.5;
   let readinessTarget = clamp(22 + 72 * Math.min(1.25, ratio), 15, 96);
@@ -1176,6 +1237,27 @@ export function runDailyMilitary(state: GameState, byOwner: Map<string, Province
     }
   }
 
+  // Precompute per-country upkeep and war status once per day (avoids O(units^2) lookups).
+  const upkeepCtx = new Map<string, UpkeepContext>();
+  for (const unit of Object.values(state.units)) {
+    let ctx = upkeepCtx.get(unit.countryId);
+    if (!ctx) {
+      ctx = { atWarNow: false, upkeepNeeded: 0 };
+      upkeepCtx.set(unit.countryId, ctx);
+    }
+    ctx.upkeepNeeded += UNIT_TYPES[unit.type].upkeep;
+  }
+  const warSet = new Set<string>();
+  for (const w of activeWars(state)) {
+    for (const s of w.attackers) warSet.add(s.countryId);
+    for (const s of w.defenders) warSet.add(s.countryId);
+  }
+  for (const [cid, ctx] of upkeepCtx) {
+    ctx.upkeepNeeded *= 1.55;
+    ctx.atWarNow = warSet.has(cid);
+  }
+  const defaultCtx: UpkeepContext = { atWarNow: false, upkeepNeeded: 0 };
+
   // 2. Movement + upkeep
   for (const unit of Object.values(state.units)) {
     const c = state.countries[unit.countryId];
@@ -1185,7 +1267,7 @@ export function runDailyMilitary(state: GameState, byOwner: Map<string, Province
       if (!state.battles[unit.battleId]) unit.battleId = null;
       else continue;
     }
-    dailyUnitUpkeep(state, unit, c, touched);
+    dailyUnitUpkeep(state, unit, c, touched, upkeepCtx.get(unit.countryId) ?? defaultCtx);
     if (unit.path.length === 0) {
       if (unit.status === 'moving') unit.status = 'active';
       continue;

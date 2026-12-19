@@ -26,6 +26,7 @@ import {
   warsOf,
 } from './core';
 import {
+  clearPathCache,
   eliminateCountry,
   endWar,
   refreshMilitaryStrength,
@@ -645,6 +646,7 @@ export function declareWar(
   if (attackerId === defenderId) return { ok: false, message: 'Cannot declare war on yourself.' };
   if (atWar(state, attackerId, defenderId)) return { ok: false, message: `Already at war with ${defender.name}.` };
   if (attacker.demilitarizedUntilDay > state.meta.day) return { ok: false, message: `${attacker.name} is demilitarised by treaty.` };
+  clearPathCache();
 
   const day = state.meta.day;
   const r = ensureRelation(state, attackerId, defenderId);
@@ -908,6 +910,7 @@ export function applyPeaceTerms(state: GameState, terms: PeaceTerms, resultText?
   const war = state.wars[terms.warId];
   if (!war) return { ok: false, message: 'War not found.' };
   if (war.status !== 'active') return { ok: false, message: 'That war has already ended.' };
+  clearPathCache();
   const day = state.meta.day;
   const touched = new Set<string>();
   const oldOwners = new Set<string>();
