@@ -135,8 +135,13 @@ export default function GameScreen() {
   const pendingEvent = useMemo(() => (game ? getPendingPlayerEvent(game) : null), [game]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const activeRef = useRef<HTMLButtonElement | null>(null);
+  const panelScrollRef = useRef<HTMLDivElement | null>(null);
 
   const active = PANELS.find((p) => p.id === panel) ?? PANELS[0];
+
+  useEffect(() => {
+    panelScrollRef.current?.scrollTo({ top: 0 });
+  }, [panel]);
 
   useEffect(() => {
     if (!pendingEvent) return;
@@ -198,7 +203,7 @@ export default function GameScreen() {
                 <ChevronLeft size={16} />
               </button>
             </header>
-            <div className="panel-scroll">
+            <div className="panel-scroll" ref={panelScrollRef}>
               <PanelBody panel={panel} />
             </div>
           </aside>

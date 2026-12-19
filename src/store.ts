@@ -104,7 +104,7 @@ export const useApp = create<AppState>((set, get) => ({
   panel: 'overview',
   leftCollapsed: false,
   rightOpen: true,
-  bottomOpen: true,
+  bottomOpen: false,
   modal: null,
   settings: loadSettings(),
   saves: [],
@@ -134,7 +134,7 @@ export const useApp = create<AppState>((set, get) => ({
       panel: 'overview',
       modal: null,
       rightOpen: true,
-      bottomOpen: true,
+      bottomOpen: false,
     });
     get().sound('confirm');
   },
