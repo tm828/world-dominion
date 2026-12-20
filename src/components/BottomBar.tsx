@@ -4,7 +4,7 @@ import { AlertTriangle, Bell, ChevronDown, ChevronUp, Globe2, LineChart, Radio, 
 import { useApp } from '../store';
 import type { Notification, PanelId } from '../types';
 import { dateFromDay } from '../sim/core';
-import { fmtSigned, playerWars, relationRows } from '../sim/selectors';
+import { fmtMoney, fmtSigned, playerWars, relationRows } from '../sim/selectors';
 import { warSideOf } from '../sim/core';
 import { Badge, Flag } from './ui';
 
@@ -39,6 +39,10 @@ export default function BottomBar() {
   const bottomOpen = useApp((s) => s.bottomOpen);
   const toggleBottom = useApp((s) => s.toggleBottom);
   const setPanel = useApp((s) => s.setPanel);
+  const openPanel = (id: PanelId) => {
+    setPanel(id);
+    if (bottomOpen) toggleBottom();
+  };
   const [tab, setTab] = useState<Tab>('feed');
   const [feedFilter, setFeedFilter] = useState<'all' | 'economy' | 'military' | 'diplomacy' | 'domestic'>('all');
 
@@ -175,7 +179,7 @@ export default function BottomBar() {
                     const enemySide = side === 'attacker' ? 'defender' : 'attacker';
                     const enemies = (enemySide === 'attacker' ? war.attackers : war.defenders).map((s) => s.countryId);
                     return (
-                      <button key={war.id} type="button" className="bottom-war-card" onClick={() => setPanel('military')}>
+                      <button key={war.id} type="button" className="bottom-war-card" onClick={() => openPanel('military')}>
                         <div className="bottom-war-head">
                           <strong>{war.name}</strong>
                           <Badge tone={view >= 0 ? 'teal' : 'bad'}>{fmtSigned(view, 0)}</Badge>
@@ -262,7 +266,7 @@ export default function BottomBar() {
                         </defs>
                         <XAxis dataKey="label" tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={false} minTickGap={30} />
                         <YAxis hide domain={['auto', 'auto']} />
-                        <Tooltip contentStyle={{ background: '#0d1828', border: '1px solid #2b405c', borderRadius: 4, fontSize: 12 }} formatter={(v: number) => [`$${v.toLocaleString()}M`, 'GDP']} />
+                        <Tooltip contentStyle={{ background: '#0d1828', border: '1px solid #2b405c', borderRadius: 4, fontSize: 12 }} formatter={(v: number) => [fmtMoney(v), 'GDP']} />
                         <Area type="monotone" dataKey="gdp" stroke="#4fb8b0" strokeWidth={2} fill="url(#bbGdp)" />
                       </AreaChart>
                     </ResponsiveContainer>
@@ -291,7 +295,7 @@ export default function BottomBar() {
                     </ResponsiveContainer>
                   </div>
                   <div className="trend-foot">
-                    <button type="button" className="link-btn" onClick={() => setPanel('statistics')}>
+                    <button type="button" className="link-btn" onClick={() => openPanel('statistics')}>
                       Open full statistics <ChevronUp size={12} />
                     </button>
                   </div>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, BookOpen, FolderOpen, Info, Play, Settings as SettingsIcon } from 'lucide-react';
+import { ArrowRight, BookOpen, FolderOpen, Info, Play, Plus, Settings as SettingsIcon } from 'lucide-react';
 import { useApp } from '../store';
 import { listSaves } from '../db/persistence';
 import { GAME_VERSION } from '../sim/constants';
@@ -67,7 +67,7 @@ export default function MainMenuScreen() {
             <ArrowRight size={18} className="menu-btn-arrow" />
           </button>
           <button type="button" className="menu-btn" onClick={() => go('newgame')}>
-            <span className="menu-btn-icon">+</span>
+            <Plus size={18} />
             <span>
               <strong>New Game</strong>
               <em>Choose any nation, scenario and difficulty</em>

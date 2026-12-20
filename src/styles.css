@@ -313,6 +313,7 @@ input[type='range']::-moz-range-thumb { width: 13px; height: 13px; border-radius
 .ng-map { position: relative; min-width: 0; min-height: 0; background: var(--bg-0); }
 .ng-map-hint { position: absolute; left: 14px; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: 6px; background: rgba(7,13,22,.86); border: 1px solid var(--line); border-radius: var(--radius); padding: 6px 10px; font-size: 11px; color: var(--text-1); pointer-events: none; }
 .ng-config { border-left: 1px solid var(--line); background: var(--bg-1); overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 13px; min-height: 0; }
+.ng-config > .btn-block { position: sticky; bottom: 0; z-index: 3; margin-top: auto; box-shadow: 0 0 0 14px var(--bg-1); }
 .ng-selected { background: var(--bg-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 13px; }
 .ng-selected-head { display: flex; gap: 11px; align-items: flex-start; }
 .ng-selected-head h2 { font-family: var(--font-display); font-size: 24px; line-height: 1.05; letter-spacing: 0.04em; text-transform: uppercase; }
@@ -412,7 +413,7 @@ input[type='range']::-moz-range-thumb { width: 13px; height: 13px; border-radius
 .map-wrap > .map-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .map-error { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 12; background: var(--bg-1); border: 1px solid var(--red); border-radius: var(--radius); padding: 14px 18px; color: var(--red); display: flex; flex-direction: column; gap: 4px; text-align: center; max-width: 420px; }
 .map-search {
-  position: absolute; left: 12px; top: 12px; z-index: 8; display: flex; align-items: center; gap: 6px;
+  position: absolute; left: 12px; top: 12px; z-index: 14; display: flex; align-items: center; gap: 6px;
   background: rgba(8,15,26,.92); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 5px 9px; width: 230px; backdrop-filter: blur(4px);
 }
 .map-search:focus-within { border-color: var(--accent); }
@@ -560,8 +561,8 @@ input[type='range']::-moz-range-thumb { width: 13px; height: 13px; border-radius
 .stat-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .stat-grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .stat { background: rgba(7,13,22,.55); border: 1px solid rgba(30,47,70,.8); border-radius: 3px; padding: 6px 8px; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.stat-label { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.stat-value { font-size: 15px; font-weight: 600; color: var(--text-0); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stat-label { font-family: var(--font-display); font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-2); line-height: 1.25; overflow-wrap: break-word; }
+.stat-value { font-size: 14.5px; font-weight: 600; color: var(--text-0); line-height: 1.2; overflow-wrap: break-word; }
 .stat-sub { font-size: 10px; color: var(--text-2); line-height: 1.3; }
 
 .meter-stack { display: flex; flex-direction: column; gap: 5px; }
@@ -926,23 +927,36 @@ input[type='range']::-moz-range-thumb { width: 13px; height: 13px; border-radius
   .map-modes { max-width: 300px; }
 }
 @media (max-width: 1080px) {
-  .newgame-body { grid-template-columns: 250px minmax(0, 1fr); }
-  .ng-config { grid-column: 1 / -1; border-left: none; border-top: 1px solid var(--line); max-height: 42vh; flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
-  .ng-selected, .ng-placeholder { flex: 1 1 280px; }
-  .ng-options { flex: 1 1 320px; }
-  .ng-config > .btn-block { flex: 1 1 100%; }
+  .newgame-body {
+    grid-template-columns: 250px minmax(0, 1fr);
+    grid-template-rows: minmax(150px, 36%) minmax(0, 1fr);
+    grid-template-areas: "list map" "list config";
+  }
+  .ng-list { grid-area: list; }
+  .ng-map { grid-area: map; }
+  .ng-config {
+    grid-area: config; border-left: none; border-top: 1px solid var(--line);
+    padding: 11px 14px 0; gap: 11px; overflow-y: auto;
+    flex-direction: column; flex-wrap: nowrap; align-items: stretch;
+  }
+  .ng-config > .btn-block { position: sticky; bottom: 0; z-index: 3; margin-top: auto; box-shadow: 0 0 0 14px var(--bg-1); }
+  .ng-selected-head h2 { font-size: 21px; }
+  .ng-disclaimer { display: none; }
   .menu-inner { grid-template-columns: 1fr; gap: 26px; padding-top: 32px; }
   .menu-brief { max-width: 620px; }
   .right-sidebar { position: absolute; right: 0; top: 0; bottom: 0; width: 300px; flex-basis: 300px; box-shadow: -8px 0 28px rgba(0,0,0,.5); z-index: 30; }
-  .left-panel { position: absolute; left: 40px; top: 0; bottom: 0; width: min(420px, calc(100vw - 40px)); flex-basis: auto; box-shadow: 8px 0 28px rgba(0,0,0,.5); z-index: 28; }
+  .left-panel { position: absolute; left: 40px; top: 0; bottom: 0; width: min(380px, calc(100vw - 40px)); flex-basis: auto; box-shadow: 8px 0 28px rgba(0,0,0,.5); z-index: 28; }
   .left-rail { width: 40px; }
   .rail-nav { display: none; }
   .rail-head { height: 100%; align-items: flex-start; padding-top: 8px; }
   .rail-head > span { display: none; }
   .rail-head .icon-btn svg { transform: rotate(180deg); }
   .left-collapsed .rail-head .icon-btn svg { transform: none; }
+  .map-reopen.left { display: none; }
   .topbar-metrics { display: none; }
   .topbar { justify-content: space-between; }
+  .topbar-country strong { max-width: 210px; }
+  .bottom-ticker { display: none; }
   .mobile-nav-toggle {
     display: inline-flex; position: absolute; left: 10px; top: 53px; z-index: 9; align-items: center; gap: 5px;
     background: rgba(8,15,26,.92); border: 1px solid var(--line-strong); color: var(--text-0); border-radius: 3px; padding: 5px 8px;
@@ -950,8 +964,16 @@ input[type='range']::-moz-range-thumb { width: 13px; height: 13px; border-radius
   }
   .map-search { left: 108px; top: 53px; width: 190px; }
   .map-cam { top: 92px; }
-  .map-modes { top: 92px; }
-  .mobile-nav-sheet { display: flex; position: absolute; left: 10px; top: 88px; z-index: 10; flex-direction: column; gap: 2px; background: #0b1523; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 5px; box-shadow: var(--shadow); width: 190px; }
+  .map-modes { top: 92px; right: 10px; max-width: 280px; }
+  .map-modes button { padding: 3px 6px; font-size: 11px; }
+  /* Keep map overlays inside the map strip that remains visible beside the open ministry panel. */
+  .game-shell:not(.left-collapsed) .map-search { left: 392px; width: min(190px, calc(100vw - 444px)); }
+  .game-shell:not(.left-collapsed) .map-cam { left: 392px; }
+  .game-shell:not(.left-collapsed) .map-legend { left: 392px; max-width: min(250px, calc(100vw - 444px)); }
+  .mobile-nav-sheet { display: flex; position: absolute; left: 10px; top: 88px; z-index: 31; flex-direction: column; gap: 2px; background: #0b1523; border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 5px; box-shadow: var(--shadow); width: 190px; }
+  /* With the ministry panel open on compact screens, keep the ministries menu button in the panel header. */
+  .game-shell:not(.left-collapsed) .mobile-nav-toggle { left: calc(min(380px, 100vw - 40px) - 142px); top: 12px; z-index: 29; }
+  .game-shell:not(.left-collapsed) .mobile-nav-sheet { left: calc(min(380px, 100vw - 40px) - 142px); top: 48px; z-index: 31; }
   .mobile-nav-sheet button { display: flex; align-items: center; gap: 7px; background: transparent; border: none; color: var(--text-1); text-align: left; padding: 6px 7px; border-radius: 3px; font-size: 12px; }
   .mobile-nav-sheet button:hover { background: var(--bg-3); color: var(--text-0); }
   .mobile-nav-sheet button.active { background: var(--accent-dim); color: var(--accent-strong); }
@@ -967,18 +989,21 @@ input[type='range']::-moz-range-thumb { width: 13px; height: 13px; border-radius
   .menu-inner { padding: 24px 18px 16px; }
   .menu-foot { padding: 12px 18px; }
   .menu-row { grid-template-columns: 1fr; }
-  .newgame-body { grid-template-columns: 1fr; overflow-y: auto; }
+  .newgame-body {
+    grid-template-columns: 1fr; grid-template-rows: auto; grid-template-areas: "list" "map" "config"; overflow-y: auto;
+  }
   .ng-list { max-height: 38vh; border-right: none; border-bottom: 1px solid var(--line); }
   .ng-map { min-height: 46vh; }
-  .ng-config { max-height: none; overflow: visible; }
+  .ng-config { overflow: visible; padding-bottom: 14px; }
+  .ng-config > .btn-block { position: static; box-shadow: none; margin-top: 0; }
   .stat-grid.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .building-grid, .mission-grid { grid-template-columns: 1fr; }
   .force-grid { grid-template-columns: 1fr; }
   .option-grid.four { grid-template-columns: 1fr 1fr; }
-  .map-search { left: 10px; top: 90px; width: calc(100% - 20px); }
-  .map-cam { top: 128px; }
-  .map-modes { top: 128px; left: 10px; right: 10px; justify-content: flex-start; max-width: none; }
-  .map-legend { max-width: 220px; padding: 6px 8px; }
+  .left-collapsed .map-search { left: 10px; top: 90px; width: calc(100% - 20px); }
+  .left-collapsed .map-cam { left: 12px; top: 128px; }
+  .left-collapsed .map-modes { top: 128px; left: 10px; right: 10px; justify-content: flex-start; max-width: none; }
+  .left-collapsed .map-legend { left: 10px; max-width: 220px; }
   .map-legend p { display: none; }
   .bottom-body { height: 150px; }
   .bottom-tab span { display: none; }
