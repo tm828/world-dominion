@@ -25,6 +25,15 @@ import { useAct, type PanelProps } from './shared';
 import { setPolicy, setSpending, setTaxRate } from '../../sim/actions';
 import { pendingProposalsForPlayer } from '../../sim/actions';
 
+/** Compact axis labels for charts whose values are stored in $M. */
+function axisMoney(v: number): string {
+  const abs = Math.abs(v);
+  const sign = v < 0 ? '-' : '';
+  if (abs >= 1_000_000) return `${sign}$${(abs / 1_000_000).toFixed(abs >= 10_000_000 ? 0 : 1)}T`;
+  if (abs >= 1_000) return `${sign}$${(abs / 1_000).toFixed(abs >= 10_000 ? 0 : 1)}B`;
+  return `${sign}$${Math.round(abs)}M`;
+}
+
 // ---------------------------------------------------------------------------
 // Overview
 // ---------------------------------------------------------------------------
@@ -414,8 +423,8 @@ export function StatisticsPanel({ game, c }: PanelProps) {
                 </defs>
                 <CartesianGrid stroke="#1b2c44" strokeDasharray="3 3" />
                 <XAxis dataKey="label" tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={{ stroke: '#1e2f46' }} minTickGap={24} />
-                <YAxis tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={false} width={52} tickFormatter={(v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(1)}B` : `${v}M`}`} />
-                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: number) => [`$${v.toLocaleString()}M`, 'GDP']} />
+                <YAxis tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={false} width={52} tickFormatter={axisMoney} />
+                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: number) => [fmtMoney(v), 'GDP']} />
                 <Area type="monotone" dataKey="gdp" stroke="#4fb8b0" strokeWidth={2} fill="url(#gdpFill)" />
               </AreaChart>
             ) : metric === 'approval' ? (
@@ -431,8 +440,8 @@ export function StatisticsPanel({ game, c }: PanelProps) {
               <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="#1b2c44" strokeDasharray="3 3" />
                 <XAxis dataKey="label" tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={{ stroke: '#1e2f46' }} minTickGap={24} />
-                <YAxis tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={false} width={50} tickFormatter={(v: number) => `$${v >= 1000 ? `${(v / 1000).toFixed(1)}B` : `${v}M`}`} />
-                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: number, name: string) => [name === 'debtRatio' ? `${v}%` : `$${v}M`, name === 'debtRatio' ? 'Debt / GDP' : 'Debt']} />
+                <YAxis tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={false} width={50} tickFormatter={axisMoney} />
+                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: number, name: string) => [name === 'debtRatio' ? `${v}%` : fmtMoney(v), name === 'debtRatio' ? 'Debt / GDP' : 'Debt']} />
                 <Line type="monotone" dataKey="debt" name="Debt" stroke="#d9685c" strokeWidth={2} dot={false} />
                 <Line type="monotone" dataKey="debtRatio" name="Debt / GDP %" stroke="#e0a94a" strokeWidth={1.5} dot={false} />
               </AreaChart>
@@ -440,8 +449,8 @@ export function StatisticsPanel({ game, c }: PanelProps) {
               <AreaChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="#1b2c44" strokeDasharray="3 3" />
                 <XAxis dataKey="label" tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={{ stroke: '#1e2f46' }} minTickGap={24} />
-                <YAxis tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={false} width={50} />
-                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: number) => [`$${v}M`, 'Treasury']} />
+                <YAxis tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={false} width={50} tickFormatter={axisMoney} />
+                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: number) => [fmtMoney(v), 'Treasury']} />
                 <Area type="monotone" dataKey="treasury" stroke="#e0a94a" strokeWidth={2} fill="rgba(224,169,74,0.16)" />
               </AreaChart>
             ) : metric === 'population' ? (
@@ -456,8 +465,8 @@ export function StatisticsPanel({ game, c }: PanelProps) {
               <BarChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid stroke="#1b2c44" strokeDasharray="3 3" />
                 <XAxis dataKey="label" tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={{ stroke: '#1e2f46' }} minTickGap={24} />
-                <YAxis tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={false} width={50} />
-                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: number, name: string) => [`$${v}M`, name === 'revenue' ? 'Revenue' : 'Expenditure']} />
+                <YAxis tick={{ fill: '#7e90a8', fontSize: 10 }} tickLine={false} axisLine={false} width={50} tickFormatter={axisMoney} />
+                <Tooltip contentStyle={chartTooltipStyle} formatter={(v: number, name: string) => [fmtMoney(v), name === 'revenue' ? 'Revenue' : 'Expenditure']} />
                 <Bar dataKey="revenue" fill="#4fb8b0" radius={[2, 2, 0, 0]} />
                 <Bar dataKey="expenditure" fill="#d9685c" radius={[2, 2, 0, 0]} />
               </BarChart>

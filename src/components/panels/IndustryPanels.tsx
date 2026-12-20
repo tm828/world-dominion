@@ -160,7 +160,7 @@ export function IndustryPanel({ game, c }: PanelProps) {
                   <div className="building-cat">{CATEGORY_LABELS[b.category]}</div>
                   <p>{b.effect}</p>
                   <div className="building-meta">
-                    <span className="mono">{b.cost} $M</span>
+                    <span className="mono">{fmtMoney(b.cost)}</span>
                     <span>{b.work} work</span>
                   </div>
                   {needs.length > 0 && (
@@ -265,7 +265,7 @@ export function InfrastructurePanel({ game, c, goTo }: PanelProps) {
                     return (
                       <button key={b} type="button" className="quick-build-btn" disabled={!check.ok} title={check.ok ? def.effect : check.message} onClick={() => act((g) => startConstructionAction(g, provId, b))}>
                         <strong>
-                          {def.name} <span className="mono">{def.cost} $M</span>
+                          {def.name} <span className="mono">{fmtMoney(def.cost)}</span>
                         </strong>
                         <em>{def.effect}</em>
                       </button>

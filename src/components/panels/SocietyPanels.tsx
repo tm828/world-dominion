@@ -74,7 +74,7 @@ export function ResearchPanel({ game, c }: PanelProps) {
           <div className="suggest-row">
             <Lightbulb size={15} />
             <span>
-              Suggested next: <strong>{suggestion.name}</strong> ({suggestion.cost} pts, {techMoneyCost(c, suggestion)} $M)
+              Suggested next: <strong>{suggestion.name}</strong> ({suggestion.cost} pts, {fmtMoney(techMoneyCost(c, suggestion))})
             </span>
             <button type="button" className="btn btn-sm btn-primary" onClick={() => start(suggestion)}>
               Start
@@ -160,7 +160,7 @@ export function ResearchPanel({ game, c }: PanelProps) {
                           </span>
                         ))}
                         <span>
-                          {t.cost} pts · {money} $M
+                          {t.cost} pts · {fmtMoney(money)}
                         </span>
                       </div>
                     </div>
@@ -213,7 +213,7 @@ export function IntelligencePanel({ game, c }: PanelProps) {
         <Meter label="Agency capability" value={c.agencyLevel} max={MAX_AGENCY_LEVEL} tone="purple" />
         <div className="inline-actions">
           <button type="button" className="btn btn-sm btn-primary" disabled={c.agencyLevel >= MAX_AGENCY_LEVEL || c.treasury < upgradeCost} onClick={() => act((g) => upgradeAgencyAction(g))}>
-            Expand agency — {upgradeCost} $M
+            Expand agency — {fmtMoney(upgradeCost)}
           </button>
           {c.agencyLevel >= MAX_AGENCY_LEVEL && <span className="muted small">Maximum capability reached.</span>}
         </div>
@@ -224,7 +224,7 @@ export function IntelligencePanel({ game, c }: PanelProps) {
           {INTEL_MISSION_LIST.map((m) => (
             <button key={m.type} type="button" className={`mission-card ${missionType === m.type ? 'active' : ''}`} onClick={() => setMissionType(m.type)}>
               <strong>{m.name}</strong>
-              <em>{intelMissionCost(game, c.id, m.type)} $M · {intelDuration(game, c.id, m.type)} days</em>
+              <em>{fmtMoney(intelMissionCost(game, c.id, m.type))} · {intelDuration(game, c.id, m.type)} days</em>
             </button>
           ))}
         </div>
@@ -246,7 +246,7 @@ export function IntelligencePanel({ game, c }: PanelProps) {
         )}
         <div className="mission-summary">
           <span>
-            Cost <strong className="mono">{cost} $M</strong>
+            Cost <strong className="mono">{fmtMoney(cost)}</strong>
           </span>
           <span>
             Duration <strong className="mono">{duration} days</strong>
@@ -400,10 +400,10 @@ export function TradePanel({ game, c }: PanelProps) {
                 </div>
                 <div className="resource-controls">
                   <div className="resource-trade">
-                    <button type="button" className="btn btn-xs" disabled={c.treasury < buy1} onClick={() => act((g) => tradeResourceAction(g, def.id, 1))} title={`≈ ${buy1.toFixed(1)} $M`}>
+                    <button type="button" className="btn btn-xs" disabled={c.treasury < buy1} onClick={() => act((g) => tradeResourceAction(g, def.id, 1))} title={`≈ ${fmtMoney(buy1)}`}>
                       Import 1 mo
                     </button>
-                    <button type="button" className="btn btn-xs" disabled={c.treasury < buy1 * 3} onClick={() => act((g) => tradeResourceAction(g, def.id, 3))} title={`≈ ${(buy1 * 3).toFixed(1)} $M`}>
+                    <button type="button" className="btn btn-xs" disabled={c.treasury < buy1 * 3} onClick={() => act((g) => tradeResourceAction(g, def.id, 3))} title={`≈ ${fmtMoney(buy1 * 3)}`}>
                       Import 3 mo
                     </button>
                     <button type="button" className="btn btn-xs" disabled={rs.stockpile <= 0.0001} onClick={() => act((g) => tradeResourceAction(g, def.id, -1))}>
