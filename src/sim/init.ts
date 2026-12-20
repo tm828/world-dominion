@@ -425,7 +425,7 @@ export function createInitialState(
       deathRate: 14.5 - 7.5 * dev,
       netMigration: clamp((policies.immigration / 100 - 0.35) * 6 + (living - 0.5) * 9, -6, 8),
       age0: clamp(31 - 16 * dev, 8, 48),
-      age15: 0.5,
+      age15: 65,
       age65: clamp(3.5 + 15 * dev, 2, 35),
       educationIndex: clamp(0.24 + 0.55 * dev, 0.1, 0.96),
       healthIndex: clamp(0.28 + 0.5 * dev, 0.12, 0.96),
@@ -446,7 +446,8 @@ export function createInitialState(
       militaryStrength: 0,
       techCount: completed.length,
     };
-    c.age15 = Math.max(0.3, 1 - c.age0 - c.age65);
+    // Age bands are stored in percent (age0 + age15 + age65 = 100).
+    c.age15 = clamp(100 - c.age0 - c.age65, 15, 85);
     c.stability = clamp(56 + dev * 18 + gdef.stabilityMod + (noise('stab', sc.id) - 0.5) * 12 - (scenId === 'flashpoint_2026' ? 5 : 0), 22, 94);
     c.approval = clamp(c.approval + gdef.stabilityMod * 0.3, 15, 88);
     c.electionPopularity = clamp(c.approval - c.opposition * 0.22 + 8, 0, 100);
@@ -456,7 +457,7 @@ export function createInitialState(
       c.nextElectionDay = dayFromDate(2026 + gdef.electionYears, 1, 1) + Math.floor(noise('elect', sc.id) * 350);
     }
     const participation = clamp(0.55 + 0.12 * dev, 0.45, 0.7);
-    c.workforce = c.population * c.age15 * participation;
+    c.workforce = c.population * (c.age15 / 100) * participation;
     c.manpower = c.population * (0.012 + 0.03 * (c.policies.conscription / 100));
 
     // ---- Provinces ----

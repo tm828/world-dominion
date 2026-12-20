@@ -374,9 +374,10 @@ export function runMonthlyEconomy(state: GameState, byOwner: Map<string, Provinc
     const age65T = clamp(3.5 + 15 * dev + (c.deathRate < 7.5 ? (7.5 - c.deathRate) * 1.0 : 0), 2, 37);
     c.age0 = clamp(c.age0 + 0.03 * (age0T - c.age0), 6, 52);
     c.age65 = clamp(c.age65 + 0.03 * (age65T - c.age65), 1.5, 38);
-    c.age15 = Math.max(0.3, 1 - c.age0 - c.age65);
+    // Age bands are stored in percent (age0 + age15 + age65 = 100).
+    c.age15 = clamp(100 - c.age0 - c.age65, 15, 85);
     const participation = clamp(0.55 + 0.12 * dev + (c.policies.immigration / 100 - 0.5) * 0.04 - (c.policies.welfare / 100 - 0.5) * 0.03 + (c.policies.conscription / 100) * 0.03, 0.45, 0.72);
-    c.workforce = c.population * c.age15 * participation;
+    c.workforce = c.population * (c.age15 / 100) * participation;
 
     // ---- Manpower pool ----
     const manpowerTarget = c.population * (0.012 + 0.03 * (c.policies.conscription / 100) + (atWarNow ? 0.012 : 0));

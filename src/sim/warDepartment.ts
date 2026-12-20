@@ -665,6 +665,8 @@ function attemptPeace(state: GameState, c: Country, war: War, byOwner: Map<strin
   const days = day - war.startedDay;
   const side = warSideOf(war, c.id);
   if (!side) return false;
+  // Only the leading power on each side may negotiate a settlement that binds the whole coalition.
+  if (warSideLeader(state, war, side) !== c.id) return false;
   const oppSide = side === 'attacker' ? 'defender' : 'attacker';
   const oppLeader = warSideLeader(state, war, oppSide);
   if (!oppLeader || !state.countries[oppLeader]?.alive) return false;
@@ -730,6 +732,11 @@ export function requestPeaceTalks(state: GameState, warId: string): ActionResult
   if (!c?.alive) return { ok: false, message: 'Country is not active.' };
   if (!war || war.status !== 'active') return { ok: false, message: 'That war is not active.' };
   if (!warSideOf(war, c.id)) return { ok: false, message: 'Not a belligerent in this war.' };
+  const side = warSideOf(war, c.id);
+  const leaderId = side ? warSideLeader(state, war, side) : null;
+  if (leaderId && leaderId !== c.id) {
+    return { ok: false, message: `Only the leading power on our side can negotiate a settlement. ${state.countries[leaderId]?.name ?? 'Our ally'} leads these talks.` };
+  }
   const d = getWarDirective(state, warId, c.id) as WarDirective;
   if (d.stance === 'fight_on') {
     return { ok: false, message: 'The current directive is to fight on. Change the war directive to seek peace or press our aims before requesting talks.' };
